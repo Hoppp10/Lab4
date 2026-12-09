@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab4 — Генераторы и встроенные функции Python</title>
+    <link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+    <header>
+        <h1>Lab4 Web</h1>
+        <p class="sub">Лабораторная работа №4 — Вариант 5 (Генераторы и встроенные функции)</p>
+    </header>
+
+    <main>
+        <!-- Задача 1 -->
+        <section class="card">
+            <h2>Задача 1. Генератор городов по циклу</h2>
+            <p class="desc">Список: Москва, Ульяновск, Самара, Уфа, Омск, Тула. Дойдя до конца, генератор возвращается в начало.</p>
+            <div class="controls">
+                <label>Сколько вывести: <input type="number" id="t1-count" value="20" min="1" max="1000"></label>
+                <button onclick="runTask1()">Сгенерировать</button>
+            </div>
+            <pre id="t1-output" class="output"></pre>
+        </section>
+
+        <!-- Задача 2 -->
+        <section class="card">
+            <h2>Задача 2. Генератор кортежей и матрица</h2>
+            <p class="desc">Двумерная матрица из случайных чисел. Генератор выдаёт кортежи длины n.</p>
+            <div class="controls grid-4">
+                <label>Строк: <input type="number" id="t2-rows" value="20" min="1" max="50"></label>
+                <label>Столбцов: <input type="number" id="t2-cols" value="20" min="1" max="50"></label>
+                <label>a: <input type="number" id="t2-a" value="-5"></label>
+                <label>b: <input type="number" id="t2-b" value="5"></label>
+            </div>
+            <button onclick="runTask2()">Построить матрицу</button>
+            <pre id="t2-output" class="output output-matrix"></pre>
+        </section>
+
+        <!-- Задача 3 -->
+        <section class="card">
+            <h2>Задача 3. Таблица из 3 столбцов через zip</h2>
+            <p class="desc">Лишнее слово отбрасывается, так как zip останавливается на самой короткой последовательности.</p>
+            <div class="controls">
+                <label>Слова через пробел: <input type="text" id="t3-input" value="один два три четыре пять шесть семь восемь" style="width: 300px;"></label>
+                <button onclick="runTask3()">Построить таблицу</button>
+            </div>
+            <pre id="t3-output" class="output"></pre>
+        </section>
+
+        <!-- Бенчмарк -->
+        <section class="card">
+            <h2>Бенчмарк (Well-done)</h2>
+            <p class="desc">Сравнение однопоточной и параллельной генерации. <br><b>Внимание:</b> используется multiprocessing (GIL обходится).</p>
+            <div class="controls grid-3">
+                <label>Всего кортежей: <input type="number" id="b-total" value="200000" min="1000" max="10000000" step="50000"></label>
+                <label>Длина (n): <input type="number" id="b-n" value="20" min="1" max="100"></label>
+                <label>Процессов: <input type="number" id="b-workers" value="4" min="1" max="32"></label>
+            </div>
+            <button id="btn-bench" onclick="runBenchmark()">Запустить бенчмарк (может занять время)</button>
+            <pre id="b-output" class="output"></pre>
+        </section>
+    </main>
+
+    <footer>Lab4 Web · FastAPI · PySide6 · ProcessPoolExecutor</footer>
+
+    <script>
+        async function fetchApi(url, options = {}) {
+            try {
+                const res = await fetch(url, options);
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail || `HTTP ${res.status}`);
+                }
+                return await res.json();
+            } catch (e) {
+                alert("Ошибка: " + e.message);
+                throw e;
+            }
+        }
+
+        async function runTask1() {
+            const n = document.getElementById('t1-count').value;
+            const out = document.getElementById('t1-output');
+            out.textContent = "Загрузка...";
+            try {
+                const data = await fetchApi(`/api/task1?n=${n}`);
+                out.textContent = data.items.map((city, i) => `${String(i + 1).padStart(3, ' ')}. ${city}`).join('\n');
+            } catch (e) {
+                out.textContent = "";
+            }
+        }
+
+        async function runTask2() {
+            const rows = document.getElementById('t2-rows').value;
+            const cols = document.getElementById('t2-cols').value;
+            const a = document.getElementById('t2-a').value;
+            const b = document.getElementById('t2-b').value;
+            const out = document.getElementById('t2-output');
+            out.textContent = "Загрузка...";
+            try {
+                const data = await fetchApi(`/api/task2?rows=${rows}&cols=${cols}&a=${a}&b=${b}`);
+                out.textContent = data.matrix.map(row => row.map(x => String(x).padStart(4, ' ')).join(' ')).join('\n');
+            } catch (e) {
+                out.textContent = "";
+            }
+        }
+
+        async function runTask3() {
+            const text = document.getElementById('t3-input').value;
+            const out = document.getElementById('t3-output');
+            out.textContent = "Загрузка...";
+            const formData = new FormData();
+            formData.append('text', text);
+            try {
+                const data = await fetchApi('/api/task3', { method: 'POST', body: formData });
+                out.textContent = data.table.map(row => row.join(' ')).join('\n');
+            } catch (e) {
+                out.textContent = "";
+            }
+        }
+
+        async function runBenchmark() {
+            const total = document.getElementById('b-total').value;
+            const n = document.getElementById('b-n').value;
+            const workers = document.getElementById('b-workers').value;
+            const out = document.getElementById('b-output');
+            const btn = document.getElementById('btn-bench');
+            
+            out.textContent = "Запуск бенчмарка... Пожалуйста, подождите (это может занять до 30 секунд).";
+            btn.disabled = true;
+            try {
+                const data = await fetchApi(`/api/benchmark?total=${total}&n=${n}&workers=${workers}`);
+                out.textContent = 
+                    `Всего кортежей: ${data.total}\n` +
+                    `Длина кортежа: ${data.n}\n` +
+                    `Процессов: ${data.workers}\n\n` +
+                    `Последовательно: ${data.sequential_time} с\n` +
+                    `Параллельно:     ${data.parallel_time} с\n` +
+                    `Ускорение:       ${data.speedup}x\n\n` +
+                    `Результаты совпадают по размеру: ${data.same_result}`;
+            } catch (e) {
+                out.textContent = "Ошибка при выполнении бенчмарка.";
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

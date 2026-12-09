@@ -1,0 +1,12 @@
+version: "3.9"
+
+services:
+  lab4_web:
+    build: .
+    container_name: lab4_web_app
+    ports:
+      - "8000:8000"
+    volumes:
+      # Монтируем папку web, чтобы изменения в HTML/CSS применялись без пересборки
+      - ./web:/app/web
+    restart: unless-stopped
